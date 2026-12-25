@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -74,7 +76,8 @@ class InventoryTests(unittest.TestCase):
             (root / 'Makefile').symlink_to(outside / 'missing')
             result = scan(root)
             self.assertEqual(result['links'], ['.codex', '.github', 'Makefile', 'tests', 'verify.mjs'])
-            self.assertFalse(any(paths for key, paths in result.items() if key != 'links'))
+            self.assertFalse(any(paths for key, paths in result.items() if key not in {'links', 'untracked'}))
+            self.assertIn(result['untracked'], (None, result['links']))
 
     def test_rejects_linked_root_and_regular_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,6 +106,69 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(result['ci'], ['.github/workflows/check.yml'])
             self.assertEqual(result['instructions'], [])
             self.assertEqual(result['docs'], [])
+
+    def test_docs_colocated_tests_and_runner_configs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ['pkg/docs/api/compat.md', 'docs/setup.mdx', 'src/x.spec.ts',
+                     'src/y.test.tsx', 'src/check_test.go', 'test_unit.py',
+                     'test/app.e2e-spec.ts', 'test/jest-unit.cjs', 'vitest.config.ts',
+                     'src/testimony.ts', 'docs/example.json', 'dist/output.spec.ts']
+            for name in paths:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            result = scan(root)
+            self.assertCountEqual(result['docs'], paths[:2])
+            self.assertCountEqual(result['test_files'], paths[2:7])
+            self.assertCountEqual(result['test_configs'], paths[7:9])
+
+    @unittest.skipUnless(shutil.which('git'), 'requires Git')
+    def test_git_index_relative_to_component(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            component = root / 'a package'
+            component.mkdir()
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            (root / '.gitignore').write_text('local.spec.ts\n')
+            (component / 'shared.spec.ts').touch()
+            subprocess.run(['git', 'add', 'shared.spec.ts'], cwd=component, check=True)
+            (component / 'local.spec.ts').touch()
+            (component / 'README.md').touch()
+            (component / '.env').touch()
+            result = scan(component)
+            self.assertCountEqual(result['test_files'], ['local.spec.ts', 'shared.spec.ts'])
+            self.assertCountEqual(result['untracked'], ['README.md', 'local.spec.ts'])
+
+    @unittest.skipUnless(shutil.which('git'), 'requires Git')
+    def test_nested_repositories_have_separate_indexes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            child = root / 'child'
+            child.mkdir()
+            for repo in (root, child):
+                subprocess.run(['git', 'init', '-q'], cwd=repo, check=True)
+            (child / 'unit.spec.ts').touch()
+            subprocess.run(['git', 'add', 'unit.spec.ts'], cwd=child, check=True)
+            module = root / 'module'
+            module.mkdir()
+            (module / '.git').write_text('gitdir: ../.git/modules/module')
+            (module / 'README.md').touch()
+            result = scan(root)
+            self.assertEqual(result['untracked'], [])
+            self.assertEqual(result['nested_repos'], ['child/', 'module/'])
+            self.assertEqual(result['test_files'], [])
+            self.assertEqual(scan(child)['test_files'], ['unit.spec.ts'])
+            self.assertEqual(scan(child)['untracked'], [])
+
+    def test_unavailable_git_keeps_inventory_and_marks_tracking_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'README.md').touch()
+            output = subprocess.check_output([sys.executable, '-B', SCRIPT, root],
+                                             env=dict(os.environ, PATH=''))
+            self.assertIsNone(json.loads(output)['untracked'])
+            self.assertEqual(json.loads(output)['docs'], ['README.md'])
 
     def test_unknown_stack(self):
         with tempfile.TemporaryDirectory() as tmp:

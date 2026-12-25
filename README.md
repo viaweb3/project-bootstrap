@@ -25,7 +25,7 @@ For Codex Desktop, Codex CLI, Antigravity CLI (agy), and OpenCode, use the share
 On macOS or Linux, run this from a directory where you want to keep the checkout.
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/viaweb3/project-bootstrap.git &&
+git clone --branch v0.1.1 --depth 1 https://github.com/viaweb3/project-bootstrap.git &&
 cd project-bootstrap &&
 mkdir -p "$HOME/.agents/skills" &&
 (
@@ -74,7 +74,9 @@ python3 -B skills/project-bootstrap/scripts/inventory.py engineering-demo
 python3 -B -m unittest discover -s tests -v
 ```
 
-The inventory lists paths without reading file contents or following symbolic links. It can miss custom task names. Inspect the actual runner before deciding a check is missing or safe to run.
+The inventory lists Markdown under docs directories, common test files alongside source code, runner configurations and other entry points. It skips generated directories and reports symbolic links without traversing them. It reads paths and Git index metadata, never project file contents.
+
+When Git is available, `untracked` lists discovered files and links absent from the current index, including ignored files. A null value means tracking is unknown. A staged file can still be missing from a fresh clone. Subdirectories with their own .git marker appear under `nested_repos`. Scan them separately to use their own index. Inspect test selection and hooks before running commands. Compare local instructions with CI, including checks that rewrite files or need external services.
 
 ## License
 
