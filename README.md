@@ -1,47 +1,81 @@
 # Project Bootstrap
 
-One portable agent skill and one independent reference project. The skill works without the demo. The demo runs without an agent.
+A portable skill that helps coding agents find the right test command, preserve project constraints, and fix stale instructions.
 
-| Component | Purpose |
-| --- | --- |
-| [Project Bootstrap](skills/project-bootstrap/SKILL.md) | Audit an existing codebase, fill gaps in project guidance, or synchronize outdated instructions. |
-| [Ticket Inbox](engineering-demo/README.md) | A small HTTP service with a complete project rule set, behavioral tests and fault injection. |
-| [Inventory tests](tests/test_inventory.py) | Exercise the read-only scanner on synthetic inputs and the reference project. |
+**A successful bootstrap can leave zero files changed.** If your repository already explains what matters, how to verify a change, and how to diagnose a failure, the agent should leave it alone.
 
-## What counts as success?
+[Read the skill](skills/project-bootstrap/SKILL.md) · [Explore the demo](engineering-demo/README.md) · [MIT license](LICENSE)
 
-A contributor can find the relevant constraint, run a meaningful check and interpret failure. Leave working guidance intact. If one link to a tested command resolves the gap, stop there. The inventory reports paths, including linked skills it did not traverse. It cannot determine which commands are safe or which requirements were approved.
+## What it does
 
-## Local installation
+Suppose your team renamed `make test` to `make check`, but a package's `AGENTS.md` still points to the old target. Project Bootstrap asks the agent to trace the Makefile, confirm which tests run, and correct the stale reference. The rest of the team's notes stay intact.
 
-From the repository root, link only the skill into the shared discovery directory. Keep the checkout in a stable location. If the destination already exists, inspect it before changing anything.
+| Mode | Example request | Expected behavior |
+| --- | --- | --- |
+| **Audit** | “Use project-bootstrap to audit this repository.” | Read only. Report gaps with file paths. Do not run project code. |
+| **Initialize** | “Use project-bootstrap to set up guidance for this package.” | Fill demonstrated gaps, reuse existing docs, and run relevant safe checks. |
+| **Refresh** | “Use project-bootstrap to refresh verification instructions after the test command changed.” | Update only the passages that the evidence invalidates. |
+
+Unclear requests default to audit. The skill gives instructions to your agent. Your client's permissions and sandbox control what the agent can actually do.
+
+## Install
+
+For Codex Desktop, Codex CLI, Antigravity CLI (agy), and OpenCode, use the shared `~/.agents/skills` directory. Install only [the skill folder](skills/project-bootstrap) so the demo's rules stay local to the demo.
+
+On macOS or Linux, run this from a directory where you want to keep the checkout.
 
 ```sh
-mkdir -p "$HOME/.agents/skills"
-test ! -e "$HOME/.agents/skills/project-bootstrap" && test ! -L "$HOME/.agents/skills/project-bootstrap" && ln -s "$PWD/skills/project-bootstrap" "$HOME/.agents/skills/project-bootstrap"
+git clone --branch v0.1.0 --depth 1 https://github.com/viaweb3/project-bootstrap.git &&
+cd project-bootstrap &&
+mkdir -p "$HOME/.agents/skills" &&
+(
+  dest="$HOME/.agents/skills/project-bootstrap"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    echo "Already exists: $dest. Inspect it before making changes."
+    exit 1
+  fi
+  ln -s "$PWD/skills/project-bootstrap" "$dest"
+)
 ```
 
-Start a new Codex Desktop, Codex CLI, Antigravity CLI or OpenCode session in the target project. Ask in your preferred language. The agent can use local file tools without Python. The optional inventory helper and its tests use Python 3.9+ with the standard library.
+Keep the checkout in place while using the link. If symbolic links are unavailable, copy the `skills/project-bootstrap` directory into your client's skills directory. The installed folder should contain `SKILL.md` directly.
 
-## Try three requests
+Open a new agent session in the repository you want to inspect. Ask it to use `project-bootstrap` in your preferred language. If discovery fails, check the installed path and your client's project trust settings.
 
-- “Use project-bootstrap to audit this repository. Do not edit anything or run project code.”
-- “Use project-bootstrap to initialize missing project guidance. Preserve existing instructions and run safe local checks.”
-- “Use project-bootstrap to refresh verification instructions after the test entry point changed. Show what you verified.”
+## Try it on a working project
 
-For a reference run, open engineering-demo itself as the workspace. Its instructions and verification skill are already complete. A new initialization should leave the files unchanged.
+Open [engineering-demo](engineering-demo/README.md) as the workspace and ask:
 
-## Check the repository
+> Use project-bootstrap to audit this project. Where is the legacy client contract documented? Which command verifies it? Report gaps without changing files or running code.
+
+The agent should find the [product contract](engineering-demo/docs/PRODUCT.md) and the [verification skill](engineering-demo/.agents/skills/verify/SKILL.md). The demo already has working guidance. To check it yourself, run the following from the repository root with Node.js 22+ and permission to bind temporary loopback ports.
 
 ```sh
-python3 -B -m unittest discover -s tests -v
-python3 -B skills/project-bootstrap/scripts/inventory.py engineering-demo
 cd engineering-demo
 node scripts/verify.mjs
 ```
 
-The last command needs Node.js 22+ and temporary loopback ports. No package installation, credentials, cloud service or scheduled job is required.
+The suite runs regression tests and independent HTTP checks. It then deliberately changes an HTTP 415 response to 200. Expect failure lines during that exercise. A successful run ends with `CONTROL PASS`, a documentation check, and `Local verification passed`. No dependency installation or external service is required.
 
-## Version control
+## Design principles
 
-Keep the skill, the demo and their tests together. Review the skill against the example before tagging a release. Never install the whole checkout as a global skill. This keeps the demo's project instructions and helper skills local to the demo. Machine-specific reports, global configuration, credentials and scheduler state stay outside version control.
+- **Prefer executable evidence.** Verify that the intended tests ran. Distinguish skipped tests, blocked checks, and failures.
+- **Keep one source of truth.** Link to a working runbook instead of duplicating it. Keep package-specific rules in the package.
+- **Make the smallest useful change.** Preserve existing edits and conventions. Repeating the same request against unchanged evidence should produce no further edits.
+
+The [writing guide](skills/project-bootstrap/references/authoring.md) explains when a single instruction is enough and when a dedicated verification skill helps.
+
+## Optional inventory and tests
+
+The skill works with ordinary file tools. For a quick index of common paths, use Python 3.9+ and the standard library. Run these commands from the repository root.
+
+```sh
+python3 -B skills/project-bootstrap/scripts/inventory.py engineering-demo
+python3 -B -m unittest discover -s tests -v
+```
+
+The inventory lists paths without reading file contents or following symbolic links. It can miss custom task names. Inspect the actual runner before deciding a check is missing or safe to run.
+
+## License
+
+Released under the [MIT License](LICENSE).
