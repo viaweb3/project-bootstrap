@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Bootstrap"
+  short_description: "Audit, initialize or refresh project guidance and checks"
+  default_prompt: "Use $project-bootstrap to audit this project's guidance and verification workflow without editing files or running project code."
