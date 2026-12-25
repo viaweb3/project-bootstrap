@@ -1,6 +1,8 @@
 # Project Bootstrap
 
-A portable skill that helps coding agents find the right test command, preserve project constraints, and fix stale instructions.
+[![skills.sh](https://img.shields.io/badge/skills.sh-install-black)](https://skills.sh/viaweb3/project-bootstrap)
+
+Audit and refresh AGENTS.md and verification instructions for coding agents. Compare documented commands with tests and CI, then fix only the gaps you find.
 
 **A successful bootstrap can leave zero files changed.** If your repository already explains what matters, how to verify a change, and how to diagnose a failure, the agent should leave it alone.
 
@@ -20,12 +22,24 @@ Unclear requests default to audit. The skill gives instructions to your agent. Y
 
 ## Install
 
-For Codex Desktop, Codex CLI, Antigravity CLI (agy), and OpenCode, use the shared `~/.agents/skills` directory. Install only [the skill folder](skills/project-bootstrap) so the demo's rules stay local to the demo.
+Choose one installation method. If you already have a manual checkout linked to your agent, keep using it to avoid replacing the link.
 
-On macOS or Linux, run this from a directory where you want to keep the checkout.
+### Skills CLI
+
+Install globally and select your agents when prompted.
 
 ```sh
-git clone --branch v0.1.1 --depth 1 https://github.com/viaweb3/project-bootstrap.git &&
+npx skills add viaweb3/project-bootstrap -g
+```
+
+For a single project, omit `-g` and run the command at the project root. The CLI discovers only `project-bootstrap` and skips the demo skills.
+
+### Manual install (v0.1.2)
+
+For Codex Desktop, Codex CLI, Antigravity CLI (agy) and OpenCode, link the skill into `~/.agents/skills`. On macOS or Linux, run this where you want to keep the checkout.
+
+```sh
+git clone --branch v0.1.2 --depth 1 https://github.com/viaweb3/project-bootstrap.git &&
 cd project-bootstrap &&
 mkdir -p "$HOME/.agents/skills" &&
 (
@@ -39,6 +53,8 @@ mkdir -p "$HOME/.agents/skills" &&
 ```
 
 Keep the checkout in place while using the link. If symbolic links are unavailable, copy the `skills/project-bootstrap` directory into your client's skills directory. The installed folder should contain `SKILL.md` directly.
+
+### Start a session
 
 Open a new agent session in the repository you want to inspect. Ask it to use `project-bootstrap` in your preferred language. If discovery fails, check the installed path and your client's project trust settings.
 
